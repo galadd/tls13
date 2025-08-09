@@ -2,7 +2,7 @@ use crate::common::Config;
 use crate::conn::Conn;
 use std::sync::Arc;
 // use crate::handshake_client;
-use anyhow::{bail, Result};
+use anyhow::{bail, Ok, Result};
 use std::net::{TcpListener, TcpStream};
 
 pub fn server(conn: TcpStream, config: Arc<Config>) -> Conn {
@@ -38,5 +38,13 @@ impl Listener {
 }
 
 pub fn listen(addr: &str, config: Arc<Config>) -> Result<Listener> {
-    todo!("create a tls listener accepting connections")
+    if config.certificates.is_empty()
+        && config.get_certificate.is_none()
+        && config.get_config_for_client.is_none()
+    {
+        bail!("tls: config not set");
+    }
+
+    let tcp_listener = TcpListener::bind(addr)?;
+    Ok(Listener::new_listener(tcp_listener, config))
 }
