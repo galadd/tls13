@@ -1,9 +1,12 @@
-use crate::common::Config;
+use crate::common::{default_config, Config};
 use crate::conn::Conn;
-use std::sync::Arc;
-// use crate::handshake_client;
-use anyhow::{bail, Ok, Result};
-use std::net::{TcpListener, TcpStream};
+use anyhow::{bail, Result};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::time::timeout;
 
 pub fn server(conn: TcpStream, config: Arc<Config>) -> Conn {
     let mut c = Conn::new(conn, config);
@@ -31,13 +34,13 @@ impl Listener {
         }
     }
 
-    pub fn accept(&mut self) -> Result<Conn, anyhow::Error> {
-        let (stream, _) = self.listener.accept()?;
+    pub async fn accept(&mut self) -> Result<Conn, anyhow::Error> {
+        let (stream, _) = self.listener.accept().await?;
         Ok(server(stream, Arc::clone(&self.config)))
     }
 }
 
-pub fn listen(addr: &str, config: Arc<Config>) -> Result<Listener> {
+pub async fn listen(addr: &str, config: Arc<Config>) -> Result<Listener> {
     if config.certificates.is_empty()
         && config.get_certificate.is_none()
         && config.get_config_for_client.is_none()
@@ -45,6 +48,58 @@ pub fn listen(addr: &str, config: Arc<Config>) -> Result<Listener> {
         bail!("tls: config not set");
     }
 
-    let tcp_listener = TcpListener::bind(addr)?;
+    let tcp_listener = TcpListener::bind(addr).await?;
     Ok(Listener::new_listener(tcp_listener, config))
+}
+
+pub async fn dial(
+    addr: &str,
+    config: Option<Arc<Config>>,
+    timeout_dur: Option<Duration>,
+    deadline: Option<Instant>,
+) -> Result<Conn, anyhow::Error> {
+    let connect_future = async {
+        let stream = TcpStream::connect(addr).await?;
+        Result::<TcpStream>::Ok(stream)
+    };
+
+    let raw_stream = if let Some(dur) = timeout_dur {
+        timeout(dur, connect_future).await??
+    } else if let Some(deadline) = deadline {
+        let dur = deadline.saturating_duration_since(Instant::now());
+        timeout(dur, connect_future).await??
+    } else {
+        connect_future.await?
+    };
+
+    let hostname = addr
+        .rsplit_once(':')
+        .map(|(host, _)| host.to_string())
+        .unwrap_or_else(|| addr.to_string());
+
+    let config = match config {
+        Some(mut c) => {
+            if Arc::get_mut(&mut c)
+                .map(|cfg| cfg.server_name.is_empty())
+                .unwrap_or(false)
+            {
+                if let Some(cfg) = Arc::get_mut(&mut c) {
+                    cfg.server_name = hostname;
+                }
+            }
+            c
+        }
+        None => {
+            let mut c = default_config();
+            if Arc::get_mut(&mut c).is_some() {
+                Arc::get_mut(&mut c).unwrap().server_name = hostname;
+            }
+            c
+        }
+    };
+
+    let mut conn = client(raw_stream, config);
+    conn.handshake()?;
+
+    Ok(conn)
 }

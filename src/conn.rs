@@ -1,7 +1,7 @@
 use crate::common::Config;
 use crate::errors::TLSError;
-use std::net::TcpStream;
 use std::sync::Arc;
+use tokio::net::TcpStream;
 
 pub struct Conn {
     pub(crate) conn: TcpStream,
