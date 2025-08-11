@@ -122,7 +122,7 @@ pub async fn load_x509_keypair<P: AsRef<Path>>(
     x509_keypair(&cert_pem, &key_pem)
 }
 
-pub fn x509_keypair(cert_perm: &[u8], key_pem: &[u8]) -> Result<(Certificate)> {
+pub fn x509_keypair(cert_perm: &[u8], key_pem: &[u8]) -> Result<Certificate, anyhow::Error> {
     let mut cert = Certificate::default();
     let mut skipped_blocks = vec![];
 
