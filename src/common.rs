@@ -9,7 +9,25 @@ pub struct Config {
     pub server_name: String,
 }
 
-pub struct Certificate {}
+pub struct Certificate {
+    pub certificate: Vec<Vec<u8>>,
+    pub private_key: Option<PrivateKey>,
+}
+
+impl Default for Certificate {
+    fn default() -> Self {
+        Certificate {
+            certificate: Vec::new(),
+            private_key: None,
+        }
+    }
+}
+
+pub enum PrivateKey {
+    Rsa(rsa::RsaPrivateKey),
+    EcP256(p256::SecretKey),
+    EcP384(p384::SecretKey),
+}
 
 pub struct ClientHelloInfo {}
 
