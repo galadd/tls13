@@ -1,6 +1,5 @@
 pub mod common;
 pub mod conn;
-pub mod errors;
 pub mod handshake_client;
 pub mod handshake_messages;
 pub mod handshake_server;

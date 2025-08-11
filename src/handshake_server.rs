@@ -1,5 +1,4 @@
 use crate::conn::Conn;
-use crate::errors::TLSError;
 use crate::handshake_messages::ClientHelloMsg;
 
 pub struct ServerHandshakeState<'a> {
@@ -8,13 +7,13 @@ pub struct ServerHandshakeState<'a> {
 }
 
 impl<'a> ServerHandshakeState<'a> {
-    pub(crate) fn handshake(&mut self) -> Result<(), TLSError> {
+    pub(crate) fn handshake(&mut self) -> Result<(), anyhow::Error> {
         todo!("handshake")
     }
 }
 
 impl Conn {
-    pub fn server_handshake(&mut self) -> Result<(), TLSError> {
+    pub fn server_handshake(&mut self) -> Result<(), anyhow::Error> {
         let client_hello = self.read_client_hello();
 
         let mut hs = ServerHandshakeState {
